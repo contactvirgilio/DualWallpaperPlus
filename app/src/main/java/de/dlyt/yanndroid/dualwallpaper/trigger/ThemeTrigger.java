@@ -35,7 +35,7 @@ public class ThemeTrigger extends Service {
         mWallpaperUtil = new WallpaperUtil(this);
         mIsDarkMode = isNowDark(getResources().getConfiguration());
 
-        mWallpaperUtil.loadWallpapers(mIsDarkMode);
+        TimeTrigger.applyState(this, mIsDarkMode, false);
     }
 
     @Nullable
@@ -72,7 +72,7 @@ public class ThemeTrigger extends Service {
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
-        if (updateDarkMode(newConfig)) mWallpaperUtil.loadWallpapers(mIsDarkMode);
+        if (updateDarkMode(newConfig)) TimeTrigger.applyState(this, mIsDarkMode, false);
     }
 
     private boolean updateDarkMode(Configuration newConfig) {

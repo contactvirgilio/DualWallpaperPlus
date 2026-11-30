@@ -97,6 +97,7 @@ public class WallpaperUtil {
     }
 
     public void saveFromBitmap(Bitmap bitmap, WallpaperType type, boolean scaleToScreen, boolean png, SaveCallback callback) {
+        de.dlyt.yanndroid.dualwallpaper.ui.dialog.GradientPickerDialog.forgetSlot(mContext, type.name());
         Handler handler = new Handler();
         new Thread(() -> {
 

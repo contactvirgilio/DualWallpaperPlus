@@ -3,6 +3,12 @@ package de.dlyt.yanndroid.dualwallpaper.ui.dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.TransitionDrawable;
+import android.transition.TransitionManager;
+import android.view.animation.DecelerateInterpolator;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
@@ -142,17 +148,38 @@ public class GradientPickerDialog {
     }
 
     private void updatePreview() {
-        mMiddlePick.setVisibility(mThree ? View.VISIBLE : View.GONE);
+        int wanted = mThree ? View.VISIBLE : View.GONE;
+        if (mMiddlePick.getVisibility() != wanted) {
+            TransitionManager.beginDelayedTransition((ViewGroup) mMiddlePick.getParent());
+            mMiddlePick.setVisibility(wanted);
+        }
         int[] colors = currentColors();
         new Thread(() -> {
             Bitmap preview = BitmapUtil.gradientColors(new Point(300, 500), colors);
             mPreviewImage.post(() -> {
-                mPreviewImage.setImageBitmap(preview);
+                crossfade(mPreviewImage, preview);
                 mStartPick.setImageDrawable(getPickIcon(mStartColor));
                 mMiddlePick.setImageDrawable(getPickIcon(mMiddleColor));
                 mEndPick.setImageDrawable(getPickIcon(mEndColor));
             });
         }).start();
+    }
+
+    /** Fades from the current image to the new one. */
+    public static void crossfade(ImageView view, Bitmap bitmap) {
+        Drawable old = view.getDrawable();
+        Drawable fresh = new BitmapDrawable(view.getResources(), bitmap);
+        if (old == null || old.getIntrinsicWidth() <= 0) {
+            view.setImageDrawable(fresh);
+            view.setAlpha(0f);
+            view.animate().alpha(1f).setDuration(220).start();
+            return;
+        }
+        if (old instanceof TransitionDrawable) old = ((TransitionDrawable) old).getDrawable(1);
+        TransitionDrawable t = new TransitionDrawable(new Drawable[]{old, fresh});
+        t.setCrossFadeEnabled(true);
+        view.setImageDrawable(t);
+        t.startTransition(220);
     }
 
     private GradientDrawable getPickIcon(int color) {
@@ -164,8 +191,12 @@ public class GradientPickerDialog {
     // ---- saved combinations: "c1,c2[,c3];c1,c2[,c3];..." newest first
 
     private List<int[]> loadSaved() {
+        return loadSaved(mPrefs);
+    }
+
+    private static List<int[]> loadSaved(SharedPreferences prefs) {
         List<int[]> list = new ArrayList<>();
-        String raw = mPrefs.getString(KEY_SAVED, "");
+        String raw = prefs.getString(KEY_SAVED, "");
         if (raw.isEmpty()) return list;
         for (String entry : raw.split(";")) {
             String[] parts = entry.split(",");
@@ -181,6 +212,10 @@ public class GradientPickerDialog {
     }
 
     private void storeSaved(List<int[]> list) {
+        storeSaved(mPrefs, list);
+    }
+
+    private static void storeSaved(SharedPreferences prefs, List<int[]> list) {
         StringBuilder sb = new StringBuilder();
         for (int[] colors : list) {
             if (sb.length() > 0) sb.append(';');
@@ -189,22 +224,100 @@ public class GradientPickerDialog {
                 sb.append(colors[i]);
             }
         }
-        mPrefs.edit().putString(KEY_SAVED, sb.toString()).apply();
+        prefs.edit().putString(KEY_SAVED, sb.toString()).apply();
+    }
+
+    private static String join(int[] colors) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < colors.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(colors[i]);
+        }
+        return sb.toString();
+    }
+
+    private static int[] split(String raw) {
+        if (raw == null || raw.isEmpty()) return null;
+        String[] parts = raw.split(",");
+        if (parts.length < 2) return null;
+        try {
+            int[] colors = new int[parts.length];
+            for (int i = 0; i < parts.length; i++) colors[i] = Integer.parseInt(parts[i]);
+            return colors;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Adds a combination to Saved. Returns false if it was already there. */
+    public static boolean addSaved(Context context, int[] colors) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        List<int[]> list = loadSaved(prefs);
+        for (int[] c : list) if (Arrays.equals(c, colors)) return false;
+        list.add(0, colors);
+        while (list.size() > MAX_SAVED) list.remove(list.size() - 1);
+        storeSaved(prefs, list);
+        return true;
+    }
+
+    // ---- which colours a wallpaper slot was made from
+
+    /** Called when a gradient is applied to a slot. */
+    public static void rememberSlot(Context context, String slot, int[] colors) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("slot_" + slot, join(colors)).apply();
+    }
+
+    /** Called when anything else replaces or deletes the slot. */
+    public static void forgetSlot(Context context, String slot) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("slot_" + slot).apply();
+    }
+
+    /**
+     * The gradient colours of a slot, or null if it isn't a gradient. Uses the recorded colours, or for
+     * gradients made before they were recorded, reads them back from the image.
+     */
+    public static int[] slotColors(Context context, String slot, String path) {
+        int[] known = split(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("slot_" + slot, null));
+        return known != null ? known : sampleGradient(path);
+    }
+
+    private static int[] sampleGradient(String path) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = 8;
+        Bitmap b = BitmapFactory.decodeFile(path, o);
+        if (b == null || b.getWidth() < 4 || b.getHeight() < 4) return null;
+        int w = b.getWidth(), h = b.getHeight();
+        // A top-to-bottom gradient has the same colour across every row.
+        int[] rows = {0, h / 4, h / 2, h * 3 / 4, h - 1};
+        for (int y : rows) {
+            int c = b.getPixel(w / 2, y);
+            if (diff(c, b.getPixel(w / 10, y)) > 12 || diff(c, b.getPixel(w * 9 / 10, y)) > 12) return null;
+        }
+        int top = b.getPixel(w / 2, 0), mid = b.getPixel(w / 2, h / 2), bottom = b.getPixel(w / 2, h - 1);
+        if (diff(top, bottom) < 24 && diff(top, mid) < 24) return null; // plain colour
+        int avg = Color.rgb((Color.red(top) + Color.red(bottom)) / 2, (Color.green(top) + Color.green(bottom)) / 2, (Color.blue(top) + Color.blue(bottom)) / 2);
+        if (diff(mid, avg) <= 18) return new int[]{top | 0xFF000000, bottom | 0xFF000000};
+        return new int[]{top | 0xFF000000, mid | 0xFF000000, bottom | 0xFF000000};
+    }
+
+    private static int diff(int a, int b) {
+        return Math.max(Math.abs(Color.red(a) - Color.red(b)), Math.max(Math.abs(Color.green(a) - Color.green(b)), Math.abs(Color.blue(a) - Color.blue(b))));
     }
 
     private void saveCurrent() {
-        int[] colors = currentColors();
-        List<int[]> list = loadSaved();
-        for (int[] c : list) {
-            if (Arrays.equals(c, colors)) {
-                Toast.makeText(mContext, R.string.gradient_already_saved, Toast.LENGTH_SHORT).show();
-                return;
-            }
+        if (!addSaved(mContext, currentColors())) {
+            Toast.makeText(mContext, R.string.gradient_already_saved, Toast.LENGTH_SHORT).show();
+            return;
         }
-        list.add(0, colors);
-        while (list.size() > MAX_SAVED) list.remove(list.size() - 1);
-        storeSaved(list);
         fillSaved();
+        View first = mSavedRow.getChildAt(0);
+        if (first != null) {
+            first.setAlpha(0f);
+            first.setScaleX(0.6f);
+            first.setScaleY(0.6f);
+            first.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        }
         Toast.makeText(mContext, R.string.gradient_saved_toast, Toast.LENGTH_SHORT).show();
     }
 

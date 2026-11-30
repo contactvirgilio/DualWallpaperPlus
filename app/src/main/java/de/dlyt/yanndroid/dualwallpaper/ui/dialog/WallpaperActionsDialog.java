@@ -44,7 +44,7 @@ public class WallpaperActionsDialog {
                         type.home ? mContext.getString(R.string.home_screen) : mContext.getString(R.string.lock_screen),
                         type.light ? mContext.getString(R.string.theme_light) : mContext.getString(R.string.theme_dark)))
                 .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null)
-                .setItems(R.array.select_dialog_actions, (dialog, which) -> {
+                .setItems(actionItems(), (dialog, which) -> {
                     switch (which) {
                         case 0:
                             actionPickNew();
@@ -58,6 +58,9 @@ public class WallpaperActionsDialog {
                         case 3:
                             actionGradientColor();
                             break;
+                        case 4:
+                            actionSaveGradient();
+                            break;
                     }
                 });
 
@@ -66,6 +69,23 @@ public class WallpaperActionsDialog {
         }
 
         mDialog = dialogBuilder.create();
+    }
+
+    private int[] mSlotColors;
+
+    private CharSequence[] actionItems() {
+        mSlotColors = GradientPickerDialog.slotColors(mContext, mType.name(), mWallpaperUtil.getWallpaperTypePath(mType));
+        CharSequence[] base = mContext.getResources().getTextArray(R.array.select_dialog_actions);
+        if (mSlotColors == null) return base;
+        CharSequence[] items = java.util.Arrays.copyOf(base, base.length + 1);
+        items[base.length] = mContext.getString(R.string.dialog_save_gradient);
+        return items;
+    }
+
+    private void actionSaveGradient() {
+        if (mSlotColors == null) return;
+        boolean added = GradientPickerDialog.addSaved(mContext, mSlotColors);
+        Toast.makeText(mContext, added ? R.string.gradient_saved_toast : R.string.gradient_already_saved, Toast.LENGTH_SHORT).show();
     }
 
     public void show() {
@@ -124,6 +144,7 @@ public class WallpaperActionsDialog {
         new GradientPickerDialog(mContext, colors -> mWallpaperUtil.saveFromBitmap(BitmapUtil.gradientColors(DeviceUtil.getDisplaySize(mContext), colors), mType, false, true, new WallpaperUtil.SaveCallback() {
             @Override
             public void onSuccess(WallpaperUtil.WallpaperType type) {
+                GradientPickerDialog.rememberSlot(mContext, type.name(), colors);
                 mCallback.onDone();
             }
 

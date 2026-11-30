@@ -68,6 +68,8 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
         WallpaperType lock_type = isLightModeTab ? WallpaperType.LOCK_LIGHT : WallpaperType.LOCK_DARK;
         WallpaperType home_type = isLightModeTab ? WallpaperType.HOME_LIGHT : WallpaperType.HOME_DARK;
 
+        holder.lock_screen_preview.setOnTouchListener(PRESS);
+        holder.home_screen_preview.setOnTouchListener(PRESS);
         holder.lock_screen_preview.setOnClickListener(v -> showActionsDialog((ImageView) v, lock_type));
         holder.home_screen_preview.setOnClickListener(v -> showActionsDialog((ImageView) v, home_type));
         updateImages(holder.lock_screen_preview, lock_type);
@@ -86,12 +88,27 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
                 double scale = Math.max((double) imageView.getWidth() / (double) image.getWidth(), (double) imageView.getHeight() / (double) image.getHeight());
                 Bitmap scaledImage = Bitmap.createScaledBitmap(image, (int) (image.getWidth() * scale), (int) (image.getHeight() * scale), true);
                 imageView.post(() -> {
-                    imageView.setImageBitmap(scaledImage);
+                    de.dlyt.yanndroid.dualwallpaper.ui.dialog.GradientPickerDialog.crossfade(imageView, scaledImage);
                     imageView.setBackgroundColor(Color.BLACK);
                 });
             }
         }).start();
     }
+
+    /** Slight press-down on the preview card; returns false so the click still happens. */
+    private static final View.OnTouchListener PRESS = (v, e) -> {
+        View card = v.getParent() instanceof View ? (View) v.getParent() : v;
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                card.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                card.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+                break;
+        }
+        return false;
+    };
 
     private void initImageViewSize(ImageView imageView) {
         Point size = DeviceUtil.getDisplaySize(mContext);
@@ -111,7 +128,10 @@ public class ViewPagerAdapter extends RecyclerView.Adapter<ViewPagerAdapter.View
 
             @Override
             public void onDelete() {
-                if (wallpaperFile.delete()) updateImages(imageView, type);
+                if (wallpaperFile.delete()) {
+                    de.dlyt.yanndroid.dualwallpaper.ui.dialog.GradientPickerDialog.forgetSlot(mContext, type.name());
+                    updateImages(imageView, type);
+                }
             }
         }).show();
     }

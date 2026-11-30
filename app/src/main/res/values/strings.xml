@@ -51,4 +51,5 @@
     <string name="gradient_saved_toast">Combination saved</string>
     <string name="gradient_already_saved">Already saved</string>
     <string name="gradient_deleted_toast">Combination deleted</string>
+    <string name="dialog_save_gradient">Save gradient</string>
 </resources>

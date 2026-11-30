@@ -52,13 +52,26 @@ public class TimeTrigger extends BroadcastReceiver {
         AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
         alarmManager.cancel(getTriggerIntent(context, true));
         alarmManager.cancel(getTriggerIntent(context, false));
-        context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).edit().remove(KEY_LAST_DARK).apply();
+    }
+
+    /** Forget which side was applied, so the next start applies again. Only when the user turns the app off. */
+    @SuppressWarnings("deprecation")
+    public static void forgetApplied(Context context) {
+        context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE | Context.MODE_MULTI_PROCESS).edit().remove(KEY_LAST_DARK).apply();
     }
 
     /** Applies wallpapers only if the target state differs from what was last applied (avoids activity reload loop). */
-    private static synchronized void applyIfChanged(Context context, boolean force) {
-        boolean dark = isNowDark(new Preferences(context));
-        SharedPreferences sp = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+    private static void applyIfChanged(Context context, boolean force) {
+        applyState(context, isNowDark(new Preferences(context)), force);
+    }
+
+    /**
+     * Sets the light or dark wallpapers unless that side is already applied. Re-setting the same wallpaper
+     * changes the system colours on Android 12+, which redraws the app (the blink when opening it).
+     */
+    @SuppressWarnings("deprecation") // MODE_MULTI_PROCESS: the theme service runs in its own process
+    public static synchronized void applyState(Context context, boolean dark, boolean force) {
+        SharedPreferences sp = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE | Context.MODE_MULTI_PROCESS);
         if (!force && sp.contains(KEY_LAST_DARK) && sp.getInt(KEY_LAST_DARK, -1) == (dark ? 1 : 0)) return;
         new WallpaperUtil(context).loadWallpapers(dark);
         sp.edit().putInt(KEY_LAST_DARK, dark ? 1 : 0).apply();

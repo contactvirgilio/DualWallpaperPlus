@@ -14,7 +14,7 @@ public class TriggerUtil {
     }
 
     public static void startTimeTrigger(Context context) {
-        stopAll(context);
+        stopThemeTrigger(context);
 
         TimeTrigger.start(context);
     }
@@ -22,6 +22,7 @@ public class TriggerUtil {
     public static void stopAll(Context context) {
         stopThemeTrigger(context);
         stopTimeTrigger(context);
+        TimeTrigger.forgetApplied(context);
     }
 
     private static void stopThemeTrigger(Context context) {
