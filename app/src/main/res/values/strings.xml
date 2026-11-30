@@ -42,4 +42,13 @@
     <string name="exact_alarm_message">To switch wallpapers on time, DualWallpaper needs the \"Alarms &amp; reminders\" permission.</string>
     <string name="exact_alarm_allow">Allow</string>
     <string name="alarm_status_title">Alarm status</string>
+    <string name="gradient_two_colors">2 colours</string>
+    <string name="gradient_three_colors">3 colours</string>
+    <string name="gradient_shuffle">Shuffle</string>
+    <string name="gradient_saved">Saved</string>
+    <string name="gradient_save">Save</string>
+    <string name="gradient_saved_empty">Tap Save to keep a combination you like. Long press one to delete it.</string>
+    <string name="gradient_saved_toast">Combination saved</string>
+    <string name="gradient_already_saved">Already saved</string>
+    <string name="gradient_deleted_toast">Combination deleted</string>
 </resources>

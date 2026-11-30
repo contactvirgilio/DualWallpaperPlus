@@ -121,7 +121,7 @@ public class WallpaperActionsDialog {
     }
 
     private void actionGradientColor() {
-        new GradientPickerDialog(mContext, (startColor, endColor) -> mWallpaperUtil.saveFromBitmap(BitmapUtil.gradientColor(DeviceUtil.getDisplaySize(mContext), startColor, endColor), mType, false, true, new WallpaperUtil.SaveCallback() {
+        new GradientPickerDialog(mContext, colors -> mWallpaperUtil.saveFromBitmap(BitmapUtil.gradientColors(DeviceUtil.getDisplaySize(mContext), colors), mType, false, true, new WallpaperUtil.SaveCallback() {
             @Override
             public void onSuccess(WallpaperUtil.WallpaperType type) {
                 mCallback.onDone();
