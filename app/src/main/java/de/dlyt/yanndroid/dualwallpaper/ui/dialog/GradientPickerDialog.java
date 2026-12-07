@@ -50,12 +50,23 @@ public class GradientPickerDialog {
     private final SharedPreferences mPrefs;
     private final Random mRandom = new Random();
 
+    /** Pastel gradients bright enough for Android to choose black home screen text (checked: 77-87% mean brightness). */
+    private static final List<int[]> PRESETS = Arrays.asList(
+            new int[]{0xFFE9FFF1, 0xFFB9F5C9, 0xFF8EE6B0}, // Mint
+            new int[]{0xFFFFF6E8, 0xFFFFDDB8, 0xFFFFC89E}, // Peach
+            new int[]{0xFFF0F9FF, 0xFFCDEBFF, 0xFFAEDBFF}, // Sky
+            new int[]{0xFFFFFDE6, 0xFFFFF3A3, 0xFFFFE27A}, // Lemon
+            new int[]{0xFFFAF6FF, 0xFFE9DDFF, 0xFFD7C8FF}, // Lilac
+            new int[]{0xFFFFF5F7, 0xFFFFDCE4, 0xFFFFC6D3}  // Rose
+    );
+
     private final ImageView mPreviewImage;
     private final AppCompatImageView mStartPick;
     private final AppCompatImageView mMiddlePick;
     private final AppCompatImageView mEndPick;
     private final LinearLayout mSavedRow;
     private final TextView mSavedEmpty;
+    private final TextView mTextHint;
 
     private int mStartColor;
     private int mMiddleColor;
@@ -77,6 +88,8 @@ public class GradientPickerDialog {
         mEndPick = content.findViewById(R.id.gradient_end_pick);
         mSavedRow = content.findViewById(R.id.gradient_saved_row);
         mSavedEmpty = content.findViewById(R.id.gradient_saved_empty);
+        mTextHint = content.findViewById(R.id.gradient_text_hint);
+        fillThumbs(content.findViewById(R.id.gradient_presets_row), PRESETS, false);
 
         mStartPick.setOnClickListener(v -> new ColorPickerDialog(mContext, color -> {
             mStartColor = color;
@@ -154,6 +167,7 @@ public class GradientPickerDialog {
             mMiddlePick.setVisibility(wanted);
         }
         int[] colors = currentColors();
+        mTextHint.setText(supportsDarkText(colors) ? R.string.gradient_hint_black : R.string.gradient_hint_white);
         new Thread(() -> {
             Bitmap preview = BitmapUtil.gradientColors(new Point(300, 500), colors);
             mPreviewImage.post(() -> {
@@ -325,6 +339,11 @@ public class GradientPickerDialog {
         mSavedRow.removeAllViews();
         List<int[]> list = loadSaved();
         mSavedEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+        fillThumbs(mSavedRow, list, true);
+    }
+
+    private void fillThumbs(LinearLayout row, List<int[]> list, boolean deletable) {
+        row.removeAllViews();
         float density = mContext.getResources().getDisplayMetrics().density;
         for (int[] colors : list) {
             View thumb = new View(mContext);
@@ -335,7 +354,7 @@ public class GradientPickerDialog {
             lp.setMarginEnd((int) (8 * density));
             thumb.setLayoutParams(lp);
             thumb.setOnClickListener(v -> load(colors));
-            thumb.setOnLongClickListener(v -> {
+            if (deletable) thumb.setOnLongClickListener(v -> {
                 List<int[]> current = loadSaved();
                 for (int i = 0; i < current.size(); i++) {
                     if (Arrays.equals(current.get(i), colors)) {
@@ -348,8 +367,38 @@ public class GradientPickerDialog {
                 Toast.makeText(mContext, R.string.gradient_deleted_toast, Toast.LENGTH_SHORT).show();
                 return true;
             });
-            mSavedRow.addView(thumb);
+            row.addView(thumb);
         }
+    }
+
+    // ---- Android's dark text test (WallpaperColors): mean brightness over 70% and under 5% dark pixels
+
+    public static boolean supportsDarkText(int[] colors) {
+        int samples = 200, dark = 0;
+        double sum = 0;
+        for (int i = 0; i < samples; i++) {
+            double t = (double) i / (samples - 1) * (colors.length - 1);
+            int k = Math.min((int) t, colors.length - 2);
+            double f = t - k;
+            int a = colors[k], b = colors[k + 1];
+            double l = luminance(mix(Color.red(a), Color.red(b), f), mix(Color.green(a), Color.green(b), f), mix(Color.blue(a), Color.blue(b), f));
+            sum += l;
+            if (l < 0.225) dark++; // contrast with black under 5.5:1
+        }
+        return sum / samples > 0.70 && dark < samples * 0.05;
+    }
+
+    private static double mix(int a, int b, double f) {
+        return a + (b - a) * f;
+    }
+
+    private static double luminance(double r, double g, double b) {
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    }
+
+    private static double linear(double c) {
+        c /= 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     private void load(int[] colors) {

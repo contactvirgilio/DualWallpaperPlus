@@ -52,4 +52,7 @@
     <string name="gradient_already_saved">Already saved</string>
     <string name="gradient_deleted_toast">Combination deleted</string>
     <string name="dialog_save_gradient">Save gradient</string>
+    <string name="gradient_presets">Black text presets</string>
+    <string name="gradient_hint_black">Home screen text: black</string>
+    <string name="gradient_hint_white">Home screen text: white</string>
 </resources>
