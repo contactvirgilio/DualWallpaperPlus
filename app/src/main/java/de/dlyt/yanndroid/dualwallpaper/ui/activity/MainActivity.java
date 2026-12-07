@@ -1,5 +1,7 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.activity;
 
+import de.dlyt.yanndroid.dualwallpaper.ui.dialog.GradientPickerDialog;
+
 import static de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
 import android.app.NotificationChannel;
@@ -105,6 +107,22 @@ public class MainActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         //TODO crop, scale > scaleToScreen=false
+        if (resultCode == RESULT_OK && data != null && data.getData() != null
+                && (requestCode == GradientPickerDialog.EXPORT_CODE || requestCode == GradientPickerDialog.IMPORT_CODE)) {
+            try {
+                if (requestCode == GradientPickerDialog.EXPORT_CODE) {
+                    int n = GradientPickerDialog.exportTo(this, data.getData());
+                    Toast.makeText(this, getString(R.string.gradient_exported, n), Toast.LENGTH_SHORT).show();
+                } else {
+                    int[] r = GradientPickerDialog.importFrom(this, data.getData());
+                    Toast.makeText(this, getString(R.string.gradient_imported, r[0], r[1]), Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, requestCode == GradientPickerDialog.EXPORT_CODE
+                        ? R.string.gradient_export_failed : R.string.gradient_import_failed, Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (resultCode == RESULT_OK && requestCode >> 2 == PICKER_REQUEST_CODE >> 2) {
             WallpaperType type = WallpaperType.values()[requestCode - PICKER_REQUEST_CODE];
             saveWallpaperFromIntent(data, type);

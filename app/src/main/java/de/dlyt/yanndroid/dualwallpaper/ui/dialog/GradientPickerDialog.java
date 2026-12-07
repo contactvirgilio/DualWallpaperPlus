@@ -1,6 +1,9 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.dialog;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -24,7 +27,15 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatImageView;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -42,7 +53,13 @@ public class GradientPickerDialog {
     private static final String PREFS = "gradients";
     private static final String KEY_SAVED = "saved";
     private static final String KEY_COUNT = "count";
-    private static final int MAX_SAVED = 40;
+    private static final int MAX_SAVED = 200;
+    public static final int EXPORT_CODE = 6001;
+    public static final int IMPORT_CODE = 6002;
+    private static final String FILE_HEADER = "# DualWallpaper gradients v1";
+
+    /** The dialog on screen, so an import can refresh its Saved row. */
+    private static GradientPickerDialog sOpen;
 
     private final Context mContext;
     private final Callback mCallback;
@@ -117,6 +134,7 @@ public class GradientPickerDialog {
         });
 
         content.findViewById(R.id.gradient_save).setOnClickListener(v -> saveCurrent());
+        content.findViewById(R.id.gradient_more).setOnClickListener(this::showMoreMenu);
         fillSaved();
 
         this.mDialog = new AlertDialog.Builder(mContext)
@@ -128,6 +146,10 @@ public class GradientPickerDialog {
     }
 
     public void show() {
+        sOpen = this;
+        mDialog.setOnDismissListener(d -> {
+            if (sOpen == this) sOpen = null;
+        });
         mDialog.show();
         updatePreview();
     }
@@ -261,6 +283,78 @@ public class GradientPickerDialog {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    // ---- export / import (a plain text file the user keeps, e.g. across reinstalls)
+
+    private void showMoreMenu(View anchor) {
+        if (!(mContext instanceof Activity)) return;
+        Activity activity = (Activity) mContext;
+        androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(mContext, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.gradient_export);
+        menu.getMenu().add(0, 2, 1, R.string.gradient_import);
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TITLE, "dualwallpaper-gradients.txt");
+                activity.startActivityForResult(i, EXPORT_CODE);
+            } else {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*");
+                activity.startActivityForResult(i, IMPORT_CODE);
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    /** Writes all saved gradients, one per line as #RRGGBB,#RRGGBB[,#RRGGBB]. Returns how many. */
+    public static int exportTo(Context context, Uri uri) throws IOException {
+        List<int[]> list = loadSaved(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE));
+        StringBuilder sb = new StringBuilder(FILE_HEADER).append('\n');
+        for (int[] colors : list) {
+            for (int i = 0; i < colors.length; i++) {
+                if (i > 0) sb.append(',');
+                sb.append(String.format(Locale.ROOT, "#%06X", colors[i] & 0xFFFFFF));
+            }
+            sb.append('\n');
+        }
+        try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) {
+            if (out == null) throw new IOException("no stream");
+            out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        return list.size();
+    }
+
+    /** Adds the gradients from an exported file. Returns {added, alreadySaved}. */
+    public static int[] importFrom(Context context, Uri uri) throws IOException {
+        List<int[]> found = new ArrayList<>();
+        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("no stream");
+            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("# ")) continue;
+                String[] parts = line.split(",");
+                if (parts.length < 2 || parts.length > 3) continue;
+                try {
+                    int[] colors = new int[parts.length];
+                    for (int i = 0; i < parts.length; i++) colors[i] = Color.parseColor(parts[i].trim()) | 0xFF000000;
+                    found.add(colors);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        if (found.isEmpty()) throw new IOException("no gradients");
+        Collections.reverse(found); // addSaved puts each at the front, so keep the file's order
+        int added = 0;
+        for (int[] colors : found) if (addSaved(context, colors)) added++;
+        if (sOpen != null) sOpen.fillSaved();
+        return new int[]{added, found.size() - added};
     }
 
     /** Adds a combination to Saved. Returns false if it was already there. */
