@@ -46,7 +46,8 @@ public class WallpaperActionsDialog {
                         type.light ? mContext.getString(R.string.theme_light) : mContext.getString(R.string.theme_dark)))
                 .setNegativeButton(dev.oneuiproject.oneui.design.R.string.oui_common_cancel, null)
                 .setItems(actionItems(), (dialog, which) -> {
-                    switch (which) {
+                    // "Pick new image" and "Use current" were removed (owner 2026-12-07); items start at Plain color.
+                    switch (which + 2) {
                         case 0:
                             actionPickNew();
                             break;
