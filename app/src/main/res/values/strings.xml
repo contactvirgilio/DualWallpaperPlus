@@ -52,7 +52,7 @@
     <string name="gradient_already_saved">Already saved</string>
     <string name="gradient_deleted_toast">Combination deleted</string>
     <string name="dialog_save_gradient">Save gradient</string>
-    <string name="gradient_presets">Black text presets</string>
+    <string name="gradient_presets">Presets</string>
     <string name="gradient_hint_black">Home screen text: black</string>
     <string name="gradient_hint_white">Home screen text: white</string>
     <string name="gradient_more">More options</string>
@@ -62,4 +62,5 @@
     <string name="gradient_imported">%1$d added, %2$d already saved</string>
     <string name="gradient_export_failed">Couldn\'t write the file</string>
     <string name="gradient_import_failed">Couldn\'t read that file</string>
+    <string name="gradient_preset_position">Preset %1$d of %2$d</string>
 </resources>

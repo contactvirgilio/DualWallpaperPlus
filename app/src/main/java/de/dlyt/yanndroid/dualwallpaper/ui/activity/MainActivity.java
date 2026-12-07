@@ -1,6 +1,7 @@
 package de.dlyt.yanndroid.dualwallpaper.ui.activity;
 
 import de.dlyt.yanndroid.dualwallpaper.ui.dialog.GradientPickerDialog;
+import de.dlyt.yanndroid.dualwallpaper.ui.CenterCard;
 
 import static de.dlyt.yanndroid.dualwallpaper.utils.WallpaperUtil.WallpaperType;
 
@@ -112,14 +113,14 @@ public class MainActivity extends AppCompatActivity {
             try {
                 if (requestCode == GradientPickerDialog.EXPORT_CODE) {
                     int n = GradientPickerDialog.exportTo(this, data.getData());
-                    Toast.makeText(this, getString(R.string.gradient_exported, n), Toast.LENGTH_SHORT).show();
+                    CenterCard.show(this, CenterCard.ICON_CHECK, getString(R.string.gradient_exported, n));
                 } else {
                     int[] r = GradientPickerDialog.importFrom(this, data.getData());
-                    Toast.makeText(this, getString(R.string.gradient_imported, r[0], r[1]), Toast.LENGTH_SHORT).show();
+                    CenterCard.show(this, CenterCard.ICON_CHECK, getString(R.string.gradient_imported, r[0], r[1]));
                 }
             } catch (Exception e) {
-                Toast.makeText(this, requestCode == GradientPickerDialog.EXPORT_CODE
-                        ? R.string.gradient_export_failed : R.string.gradient_import_failed, Toast.LENGTH_SHORT).show();
+                CenterCard.show(this, CenterCard.ICON_ERROR, getString(requestCode == GradientPickerDialog.EXPORT_CODE
+                        ? R.string.gradient_export_failed : R.string.gradient_import_failed));
             }
             return;
         }
@@ -138,7 +139,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onError(Exception e) {
-                Toast.makeText(MainActivity.this, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                CenterCard.show(MainActivity.this, CenterCard.ICON_ERROR, getString(R.string.error_saving_wallpaper));
             }
         });
     }

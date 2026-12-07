@@ -13,6 +13,7 @@ import androidx.appcompat.app.AlertDialog;
 import java.io.FileNotFoundException;
 
 import de.dlyt.yanndroid.dualwallpaper.R;
+import de.dlyt.yanndroid.dualwallpaper.ui.CenterCard;
 import de.dlyt.yanndroid.dualwallpaper.ui.activity.MainActivity;
 import de.dlyt.yanndroid.dualwallpaper.utils.BitmapUtil;
 import de.dlyt.yanndroid.dualwallpaper.utils.DeviceUtil;
@@ -85,7 +86,8 @@ public class WallpaperActionsDialog {
     private void actionSaveGradient() {
         if (mSlotColors == null) return;
         boolean added = GradientPickerDialog.addSaved(mContext, mSlotColors);
-        Toast.makeText(mContext, added ? R.string.gradient_saved_toast : R.string.gradient_already_saved, Toast.LENGTH_SHORT).show();
+        if (added) CenterCard.show(mContext, 0, mSlotColors, mContext.getString(R.string.gradient_saved_toast), null);
+        else CenterCard.show(mContext, CenterCard.ICON_INFO, mContext.getString(R.string.gradient_already_saved));
     }
 
     public void show() {
@@ -111,7 +113,7 @@ public class WallpaperActionsDialog {
                 } else if (e instanceof FileNotFoundException) {
                     errorMsg = R.string.error_wallpaper_not_supported;
                 }
-                Toast.makeText(mContext, errorMsg, Toast.LENGTH_SHORT).show();
+                CenterCard.show(mContext, CenterCard.ICON_ERROR, mContext.getString(errorMsg));
             }
         });
     }
@@ -135,7 +137,7 @@ public class WallpaperActionsDialog {
 
             @Override
             public void onError(Exception e) {
-                Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                CenterCard.show(mContext, CenterCard.ICON_ERROR, mContext.getString(R.string.error_saving_wallpaper));
             }
         }), lastColor).show();
     }
@@ -150,7 +152,7 @@ public class WallpaperActionsDialog {
 
             @Override
             public void onError(Exception e) {
-                Toast.makeText(mContext, R.string.error_saving_wallpaper, Toast.LENGTH_SHORT).show();
+                CenterCard.show(mContext, CenterCard.ICON_ERROR, mContext.getString(R.string.error_saving_wallpaper));
             }
         })).show();
     }
